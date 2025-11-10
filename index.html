@@ -1,0 +1,593 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Flipbook Portfolio</title>
+<style>
+  /* -------------------------
+     Basic reset + body
+     ------------------------- */
+  :root{
+    --bg: #f3f4f6;
+    --book-bg: #ffffff;
+    --accent: #333;
+    --muted: #7b7b7b;
+    --shadow: 0 10px 30px rgba(20,20,30,0.12);
+    --page-shadow: 0 12px 30px rgba(16,18,20,0.16);
+    --control-size: 48px;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;
+    font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    background: linear-gradient(180deg, var(--bg), #eef1f3 60%);
+    color:var(--accent);
+    -webkit-font-smoothing:antialiased;
+    -moz-osx-font-smoothing:grayscale;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:24px;
+  }
+
+  /* -------------------------
+     Container & Book stage
+     ------------------------- */
+  .stage{
+    width:100%;
+    max-width:1100px;
+    min-height:520px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:18px;
+  }
+  .book-outer{
+    background:transparent;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    perspective:2000px;
+    width:100%;
+  }
+
+  /* The book element (centered card) */
+  .book{
+    width:100%;
+    max-width:900px;
+    height: calc( (900 / 1200) * 600 ); /* approximate aspect */
+    background:transparent;
+    position:relative;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+  }
+
+  /* book frame */
+  .book-frame{
+    width:100%;
+    height:100%;
+    background:var(--book-bg);
+    border-radius:8px;
+    box-shadow: var(--shadow);
+    overflow:hidden;
+    position:relative;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:18px;
+  }
+
+  /* spread container: holds left & right (or single) pages */
+  .spread{
+    width:100%;
+    height:100%;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:12px;
+    position:relative;
+  }
+
+  /* page panels */
+  .page {
+    flex:1 1 50%;
+    height:calc(100% - 36px);
+    background:#fff;
+    border-radius:6px;
+    overflow:hidden;
+    position:relative;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    box-shadow: var(--page-shadow);
+    transform-style:preserve-3d;
+  }
+
+  .page img{
+    width:100%;
+    height:100%;
+    object-fit:contain;
+    display:block;
+    user-select:none;
+    -webkit-user-drag:none;
+    backface-visibility:hidden;
+  }
+
+  /* flipping page layer sits above the right-side page when flipping forward */
+  .flip {
+    position:absolute;
+    top:18px;
+    left:50%;
+    width:50%;
+    height:calc(100% - 36px);
+    transform-origin:left center;
+    transform-style:preserve-3d;
+    pointer-events:none;
+    border-radius:6px;
+    overflow:hidden;
+    z-index:6;
+    display:none;
+  }
+  .flip .flip-front, .flip .flip-back {
+    position:absolute;
+    inset:0;
+    backface-visibility:hidden;
+  }
+  .flip .flip-front img, .flip .flip-back img {
+    width:100%;
+    height:100%;
+    object-fit:contain;
+  }
+  .flip .flip-back {
+    transform: rotateY(180deg);
+  }
+
+  /* flipping animation class */
+  .flipping {
+    display:block;
+    animation:flipAnim 700ms ease-in-out forwards;
+  }
+  @keyframes flipAnim{
+    0% { transform: rotateY(0deg) translateZ(0); box-shadow: 0 16px 40px rgba(20,20,30,0.18); }
+    50% { transform: rotateY(-100deg) translateZ(0); box-shadow: 0 40px 80px rgba(10,10,10,0.25); }
+    100% { transform: rotateY(-180deg) translateZ(0); box-shadow: none; }
+  }
+
+  /* controls: next/prev + extra bar */
+  .controls{
+    display:flex;
+    gap:12px;
+    align-items:center;
+    justify-content:center;
+    margin-top:12px;
+    width:100%;
+    max-width:900px;
+  }
+  .btn{
+    width:var(--control-size);
+    height:var(--control-size);
+    border-radius:10px;
+    border:0;
+    background:white;
+    box-shadow:0 6px 18px rgba(0,0,0,0.08);
+    display:inline-grid;
+    place-items:center;
+    cursor:pointer;
+    font-size:18px;
+  }
+  .btn:active{transform:translateY(1px)}
+  .btn[aria-disabled="true"]{opacity:0.45; cursor:default}
+
+  .meta {
+    flex:1;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:10px;
+    color:var(--muted);
+    font-size:14px;
+  }
+
+  .meta .pagenum{font-weight:600; color:var(--accent)}
+
+  /* top actions */
+  .topbar{
+    width:100%;
+    max-width:900px;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:12px;
+    margin-bottom:10px;
+  }
+  .title{
+    font-weight:700;
+    letter-spacing:0.2px;
+  }
+  .top-actions{
+    display:flex;
+    gap:8px;
+    align-items:center;
+  }
+  .small{
+    padding:8px 12px;
+    background:transparent;
+    border-radius:8px;
+    border:1px solid rgba(0,0,0,0.06);
+    font-size:13px;
+    cursor:pointer;
+  }
+
+  /* thumbnails (hidden by default) */
+  .thumbs {
+    position:fixed;
+    right:18px;
+    bottom:18px;
+    width:120px;
+    max-height:60vh;
+    overflow:auto;
+    background:rgba(255,255,255,0.98);
+    border-radius:8px;
+    box-shadow:0 12px 40px rgba(10,10,20,0.12);
+    padding:8px;
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+  }
+  .thumbs img{
+    width:100%;
+    height:64px;
+    object-fit:cover;
+    border-radius:6px;
+    cursor:pointer;
+    display:block;
+  }
+
+  /* responsive: on narrow screens show single page only */
+  @media (max-width:760px){
+    .page{flex-basis:100%}
+    .flip{left:0; width:100%}
+    .thumbs{right:12px; left:12px; width:auto}
+    body{padding:12px}
+    .book{max-width:420px}
+    .stage{min-height:480px}
+  }
+
+  /* nice small helper text */
+  .help{
+    font-size:13px;
+    color:var(--muted);
+  }
+
+</style>
+</head>
+<body>
+<div style="width:100%;max-width:1100px">
+  <div class="topbar">
+    <div>
+      <div class="title">Portfolio Flipbook</div>
+      <div class="help">Open locally or deploy to GitHub Pages. Swipe on mobile — arrow keys work too.</div>
+    </div>
+    <div class="top-actions">
+      <button id="thumbToggle" class="small" title="Toggle thumbnails">Thumbnails</button>
+      <button id="fsBtn" class="small" title="Toggle fullscreen">Fullscreen</button>
+    </div>
+  </div>
+
+  <div class="stage">
+    <div class="book-outer">
+      <div class="book" id="book">
+        <div class="book-frame">
+          <div class="spread" id="spread">
+            <!-- Left page -->
+            <div class="page" id="leftPage" data-side="left">
+              <img id="leftImg" src="" alt="Left page">
+            </div>
+
+            <!-- Right page -->
+            <div class="page" id="rightPage" data-side="right">
+              <img id="rightImg" src="" alt="Right page">
+            </div>
+
+            <!-- flipping layer (covers right side during forward flip) -->
+            <div class="flip" id="flipLayer" aria-hidden="true">
+              <div class="flip-front"><img id="flipFront" src="" alt=""></div>
+              <div class="flip-back"><img id="flipBack" src="" alt=""></div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="controls" style="max-width:900px;margin:14px auto 0">
+    <button id="prevBtn" class="btn" title="Previous (←)">‹</button>
+    <div class="meta">
+      <div class="pagenum" id="pageIndicator">1 / 1</div>
+    </div>
+    <button id="nextBtn" class="btn" title="Next (→)">›</button>
+  </div>
+</div>
+
+<!-- thumbnails panel (start hidden) -->
+<div id="thumbBox" class="thumbs" style="display:none"></div>
+
+<script>
+/*
+  Single-file Flipbook
+  --------------------
+  Instructions:
+  - Put your page image URLs into `imageUrls` array below.
+    Use Google Drive direct image links like:
+      https://drive.google.com/uc?export=view&id=FILE_ID
+  - Keep the list in reading order (left->right).
+  - Open the file locally (double-click) or host on GitHub Pages.
+
+  Notes on Google Drive:
+  - The `uc?export=view&id=` form works for embedding images if file sharing is set to "anyone with link".
+  - If you have many images, generate the URLs programmatically or paste them here.
+*/
+
+const imageUrls = [
+  // <-- EDIT THESE: add your image URLs here, in order.
+  // Example: I added the Drive link you gave as page 1.
+  "https://drive.google.com/uc?export=view&id=1CI-UGZgTdvaE_esxGorfn_IRxUUUoEeo",
+  "https://drive.google.com/uc?export=view&id=1LNmEKZldKex3YnHrYUXT9vGB_OXvo1xR"
+  // Add more pages below:
+  // "https://drive.google.com/uc?export=view&id=FILE_ID_2",
+  // "https://drive.google.com/uc?export=view&id=FILE_ID_3",
+];
+
+// ---- state
+let pageIndex = 0; // zero-based index representing the leftmost visible page in single-page mode, or first of spread
+const totalPages = imageUrls.length;
+
+// DOM refs
+const leftImg = document.getElementById('leftImg');
+const rightImg = document.getElementById('rightImg');
+const leftPage = document.getElementById('leftPage');
+const rightPage = document.getElementById('rightPage');
+const flipLayer = document.getElementById('flipLayer');
+const flipFront = document.getElementById('flipFront');
+const flipBack = document.getElementById('flipBack');
+const pageIndicator = document.getElementById('pageIndicator');
+const prevBtn = document.getElementById('prevBtn');
+const nextBtn = document.getElementById('nextBtn');
+const thumbBox = document.getElementById('thumbBox');
+const thumbToggle = document.getElementById('thumbToggle');
+const fsBtn = document.getElementById('fsBtn');
+const spread = document.getElementById('spread');
+const book = document.getElementById('book');
+
+// Helpers
+function clamp(n, a, b){ return Math.max(a, Math.min(b, n)); }
+function isNarrow(){ return window.matchMedia('(max-width:760px)').matches; }
+
+// Render based on pageIndex and screen width
+function render(){
+  // if no pages
+  if(totalPages === 0){
+    leftImg.src = rightImg.src = '';
+    pageIndicator.textContent = '0 / 0';
+    prevBtn.setAttribute('aria-disabled', 'true');
+    nextBtn.setAttribute('aria-disabled', 'true');
+    return;
+  }
+
+  // Decide layout: single page (narrow) or spread (wide)
+  if(isNarrow()){
+    // single-page view: show pageIndex as single page (right side)
+    const idx = clamp(pageIndex, 0, totalPages-1);
+    leftPage.style.display = 'none';
+    rightPage.style.flexBasis = '100%';
+    rightImg.src = imageUrls[idx];
+    pageIndicator.textContent = (idx+1) + ' / ' + totalPages;
+    prevBtn.setAttribute('aria-disabled', idx <= 0 ? 'true':'false');
+    nextBtn.setAttribute('aria-disabled', idx >= totalPages-1 ? 'true':'false');
+  }else{
+    // spread view: left and right pages
+    leftPage.style.display = 'block';
+    rightPage.style.flexBasis = '50%';
+    // In spread, we show pairs: left = pageIndex, right = pageIndex+1
+    const leftIdx = clamp(pageIndex, 0, totalPages-1);
+    const rightIdx = clamp(pageIndex + 1, 0, totalPages-1);
+    leftImg.src = imageUrls[leftIdx] || '';
+    rightImg.src = imageUrls[rightIdx] || '';
+    pageIndicator.textContent = (leftIdx+1) + ' - ' + (rightIdx+1) + ' / ' + totalPages;
+    prevBtn.setAttribute('aria-disabled', leftIdx <= 0 ? 'true':'false');
+    nextBtn.setAttribute('aria-disabled', rightIdx >= totalPages-1 ? 'true':'false');
+  }
+}
+
+// flip animation logic (forward)
+function flipForward(){
+  if(totalPages === 0) return;
+  if(isNarrow()){
+    // single page flip: animate right page turning to reveal next page
+    const current = clamp(pageIndex,0,totalPages-1);
+    const next = clamp(pageIndex+1,0,totalPages-1);
+    if(next === current) return;
+    flipFront.src = imageUrls[current];
+    flipBack.src = imageUrls[next];
+    showFlipThen(()=>{ pageIndex = next; render(); });
+  }else{
+    // spread: flip the right page to reveal the page after right
+    const leftIdx = clamp(pageIndex,0,totalPages-1);
+    const rightIdx = clamp(pageIndex+1,0,totalPages-1);
+    const after = clamp(pageIndex+2,0,totalPages-1);
+    if(rightIdx >= totalPages-1) return;
+    flipFront.src = imageUrls[rightIdx];
+    flipBack.src = imageUrls[after];
+    showFlipThen(()=>{ pageIndex += 2; render(); });
+  }
+}
+
+// flip back (previous)
+function flipBackward(){
+  if(totalPages === 0) return;
+  if(isNarrow()){
+    const prev = clamp(pageIndex-1,0,totalPages-1);
+    if(prev === pageIndex) return;
+    flipFront.src = imageUrls[pageIndex];
+    flipBack.src = imageUrls[prev];
+    // for backward flip we animate reverse: flip from -180 to 0
+    showFlipThen(()=>{ pageIndex = prev; render(); }, true);
+  }else{
+    // spread: flip the left page backward to reveal earlier page
+    const leftIdx = clamp(pageIndex,0,totalPages-1);
+    const prevLeft = clamp(pageIndex-2,0,totalPages-1);
+    if(leftIdx <= 0) return;
+    flipFront.src = imageUrls[leftIdx-1]; // the page that will flip visually
+    flipBack.src = imageUrls[leftIdx-2] || '';
+    // We'll temporarily position the flip layer on left side and animate reversed
+    // But for simplicity, animate as forward and then update index - works visually OK.
+    showFlipThen(()=>{ pageIndex = Math.max(0, pageIndex-2); render(); }, true);
+  }
+}
+
+// helper to play flip animation, and call cb after animation completes
+function showFlipThen(cb, reverse=false){
+  // position flipLayer correctly for current layout
+  if(isNarrow()){
+    flipLayer.style.left = '0';
+    flipLayer.style.width = '100%';
+  }else{
+    flipLayer.style.left = '50%';
+    flipLayer.style.width = '50%';
+  }
+  // set front/back images already done
+  flipLayer.classList.remove('flipping');
+  // set transform direction if reverse (backwards flip)
+  if(reverse){
+    // reverse animation: simulate by running animation then swapping images appropriately
+    flipLayer.style.transform = 'rotateY(-180deg)';
+    // play a reversed animation by toggling flipping class and adjusting animation direction via css keyframes is more complex.
+    // Simpler approach: toggle a CSS rotation and animate back to 0.
+    flipLayer.animate([
+      { transform: 'rotateY(-180deg)' },
+      { transform: 'rotateY(0deg)' }
+    ], { duration:700, easing:'ease-in-out' }).onfinish = () => {
+      flipLayer.style.transform = '';
+      cb();
+    };
+    flipLayer.style.display = 'block';
+  } else {
+    // forward flip: animate 0 -> -180
+    flipLayer.animate([
+      { transform: 'rotateY(0deg)' },
+      { transform: 'rotateY(-180deg)' }
+    ], { duration:700, easing:'ease-in-out' }).onfinish = () => {
+      flipLayer.style.display = 'none';
+      cb();
+    };
+    flipLayer.style.display = 'block';
+  }
+}
+
+// throttle helper
+function throttle(fn, wait=200){
+  let last=0;
+  return (...args)=>{
+    const now=Date.now();
+    if(now-last>wait){ last=now; fn(...args); }
+  };
+}
+
+// build thumbnails UI
+function buildThumbs(){
+  thumbBox.innerHTML = '';
+  imageUrls.forEach((u, idx)=>{
+    const img = document.createElement('img');
+    img.src = u;
+    img.title = `Page ${idx+1}`;
+    img.addEventListener('click', ()=> {
+      // navigate to page containing this index
+      if(isNarrow()){
+        pageIndex = idx;
+      }else{
+        pageIndex = (idx % 2 === 0) ? idx : Math.max(0, idx-1);
+      }
+      render();
+    });
+    thumbBox.appendChild(img);
+  });
+}
+
+// fullscreen toggle
+function toggleFullscreen(){
+  if(!document.fullscreenElement){
+    document.documentElement.requestFullscreen?.();
+  }else{
+    document.exitFullscreen?.();
+  }
+}
+
+// keyboard
+document.addEventListener('keydown', (e)=>{
+  if(e.key === 'ArrowRight') next();
+  if(e.key === 'ArrowLeft') prev();
+  if(e.key === 'f' || e.key === 'F') toggleFullscreen();
+});
+
+// buttons
+function prev(){ flipBackward(); }
+function next(){ flipForward(); }
+prevBtn.addEventListener('click', prev);
+nextBtn.addEventListener('click', next);
+fsBtn.addEventListener('click', toggleFullscreen);
+thumbToggle.addEventListener('click', ()=>{
+  if(thumbBox.style.display === 'none'){ thumbBox.style.display='flex'; }
+  else { thumbBox.style.display='none'; }
+});
+
+// swipe support for mobile
+let touchStartX = 0;
+let touchEndX = 0;
+book.addEventListener('touchstart', e=>{
+  touchStartX = e.changedTouches[0].screenX;
+});
+book.addEventListener('touchend', e=>{
+  touchEndX = e.changedTouches[0].screenX;
+  const dx = touchEndX - touchStartX;
+  if(Math.abs(dx) < 40) return;
+  if(dx < 0) next();
+  else prev();
+});
+
+// resize handling: keep odd/even alignment for spread
+window.addEventListener('resize', throttle(()=>{
+  // If switching between narrow/wide, adjust pageIndex to keep readable pages
+  if(isNarrow()){
+    // nothing special
+  }else{
+    // ensure pageIndex is even (left page)
+    if(pageIndex % 2 === 1) pageIndex = Math.max(0, pageIndex-1);
+  }
+  render();
+}));
+
+// initial build
+function init(){
+  // if odd number of pages in spread mode, the last right page will be blank - that's fine
+  buildThumbs();
+  // ensure bounds
+  if(pageIndex < 0) pageIndex = 0;
+  if(pageIndex > Math.max(0, totalPages-1)) pageIndex = totalPages-1;
+  render();
+}
+init();
+
+/* OPTIONAL: Preload images (small batch)
+   Comment/uncomment as needed. For large sets you may prefer lazy loading.
+*/
+imageUrls.forEach(u => {
+  const img = new Image();
+  img.src = u;
+});
+</script>
+</body>
+</html>
